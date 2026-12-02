@@ -92,6 +92,19 @@ export async function POST(request: NextRequest) {
       if (!selectedCustomer) {
         return createErrorResponse('Selected customer was not found or is no longer active.', 404);
       }
+      if (customer) {
+        await prisma.customer.update({
+          where: { id: selectedCustomer.id },
+          data: {
+            name: normalizedCustomer.name || undefined,
+            phone: normalizedCustomer.phone || undefined,
+            address: normalizedCustomer.address || undefined,
+            gstin: normalizedCustomer.gstin || undefined,
+            drugLicense: normalizedCustomer.drugLicense || undefined,
+            pan: normalizedCustomer.pan || undefined,
+          },
+        });
+      }
     }
 
     if (!resolvedCustomerId && customer) {
