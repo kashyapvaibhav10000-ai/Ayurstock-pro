@@ -90,6 +90,7 @@ export default function BillingPage() {
   const [customerName, setCustomerName] = useState<string>('Walk-in Customer');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [customerSuggestions, setCustomerSuggestions] = useState<BillingCustomer[]>([]);
+  const [activeCustomerSuggestionIndex, setActiveCustomerSuggestionIndex] = useState(-1);
   const [savingCustomer, setSavingCustomer] = useState(false);
   const customerSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [customerPhone, setCustomerPhone] = useState<string>('');
@@ -219,6 +220,27 @@ export default function BillingPage() {
       if (customerSearchTimeoutRef.current) clearTimeout(customerSearchTimeoutRef.current);
     };
   }, [customerName, customerInfoExpanded]);
+
+  const handleCustomerNameKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!customerSuggestions.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveCustomerSuggestionIndex(index => (index + 1) % customerSuggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveCustomerSuggestionIndex(index => (index <= 0 ? customerSuggestions.length - 1 : index - 1));
+    } else if (event.key === 'Enter') {
+      if (activeCustomerSuggestionIndex >= 0 && activeCustomerSuggestionIndex < customerSuggestions.length) {
+        event.preventDefault();
+        selectBillingCustomer(customerSuggestions[activeCustomerSuggestionIndex]);
+      }
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setCustomerSuggestions([]);
+      setActiveCustomerSuggestionIndex(-1);
+    }
+  };
 
   const selectBillingCustomer = (customer: BillingCustomer) => {
     setSelectedCustomerId(customer.id);
