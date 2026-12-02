@@ -686,10 +686,13 @@ export default function AddInventoryModal({
 
   // Expiry shorthand handler
   const handleExpiryInput = (value: string) => {
-    setExpiryText(value);
-    
+    // Keep the entry deterministic even when users paste values containing
+    // slashes, spaces, or other characters: this field is MMYY.
+    const normalized = value.replace(/\\D/g, '').slice(0, 4);
+    setExpiryText(normalized);
+
     // Try parsing shorthand
-    const parsed = parseExpiryShorthand(value);
+    const parsed = parseExpiryShorthand(normalized);
     if (parsed) {
       setFormData(c => ({ ...c, expiryDate: parsed }));
       setError(er => ({ ...er, expiryDate: '' }));
