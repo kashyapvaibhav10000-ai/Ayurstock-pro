@@ -107,6 +107,9 @@ export async function POST(req: NextRequest) {
         : validated.phone
           ? await prisma.customer.findFirst({ where: { shopId: user.shopId, phone: validated.phone, deletedAt: null } })
           : null;
+      if (customerId && !existing) {
+        return NextResponse.json({ success: false, error: 'Selected customer was not found or is no longer active.' }, { status: 404 });
+      }
 
       const data = {
         name: validated.name,
