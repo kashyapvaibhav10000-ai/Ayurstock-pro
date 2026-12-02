@@ -611,6 +611,8 @@ export default function BillingPage() {
     setReceivedAmount(0);
     setOrderId(`#POS-${String(Math.floor(Math.random() * 100000)).padStart(5, '0')}`);
     setCustomerName('Walk-in Customer');
+    setSelectedCustomerId(null);
+    setCustomerSuggestions([]);
     setCustomerPhone('');
     setCustomerAddress('');
     setCustomerGstin('');
@@ -665,7 +667,8 @@ export default function BillingPage() {
         })),
         paymentMode,
         amountPaid,
-        customerId: selectedCustomerId || undefined,\n        customer: normalizedCustomer,
+        customerId: selectedCustomerId || undefined,
+        customer: normalizedCustomer,
       });
 
       if (!response.data.success) {
@@ -702,6 +705,7 @@ export default function BillingPage() {
     receivedAmount,
     gstMode,
     customerName,
+    selectedCustomerId,
     customerPhone,
     customerAddress,
     customerGstin,
