@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { call, makeReq, prisma, resetDb, seedShop, tokenFor, Seed } from './helpers';
 import * as customers from '@/app/api/customers/route';
+import * as sales from '@/app/api/sales/route';
 
 let A: Seed;
 let B: Seed;
@@ -79,7 +80,69 @@ describe('customer billing search and archive', () => {
     expect(historicalSale.customer?.name).toBe(A.customer.name);
   });
 
-  it('does not let a manager or cashier archive customers and does not cross shop boundaries', async () => {
+  it('associates a selected customer with a sale and persists edited details', async () => {
+    const response = await call(
+      sales.POST,
+      makeReq('/api/sales', {
+        method: 'POST',
+        token: tokenFor(A.cashier),
+        body: {
+          customerId: A.customer.id,
+          customer: {
+            name: 'Updated Customer',
+            phone: A.customer.phone,
+            address: 'Updated Market Road',
+          },
+          saleType: 'RETAIL',
+          items: [{ medicineId: A.medicine.id, batchId: A.batch.id, quantity: 1, rate: 90, discount: 0 }],
+          paymentMode: 'CASH',
+        },
+      })
+    );
+    expect(response.status).toBe(201);
+    const customer = await prisma.customer.findUniqueOrThrow({ where: { id: A.customer.id } });
+    expect(customer.name).toBe('Updated Customer');
+    expect(customer.address).toBe('Updated Market Road');
+    const createdSale = await prisma.sale.findFirstOrThrow({ where: { shopId: A.shop.id, invoiceNumber: response.json.data.invoiceNumber } });
+    expect(createdSale.customerId).toBe(A.customer.id);
+  });
+
+  it('rejects archived or cross-shop customer IDs during checkout', async () => {
+    await prisma.customer.update({ where: { id: A.customer.id }, data: { deletedAt: new Date() } });
+    const archived = await call(
+      sales.POST,
+      makeReq('/api/sales', {
+        method: 'POST',
+        token: tokenFor(A.cashier),
+        body: {
+          customerId: A.customer.id,
+          customer: { name: A.customer.name },
+          saleType: 'RETAIL',
+          items: [{ medicineId: A.medicine.id, batchId: A.batch.id, quantity: 1, rate: 90, discount: 0 }],
+          paymentMode: 'CASH',
+        },
+      })
+    );
+    expect(archived.status).toBe(404);
+
+    const foreign = await call(
+      sales.POST,
+      makeReq('/api/sales', {
+        method: 'POST',
+        token: tokenFor(A.cashier),
+        body: {
+          customerId: B.customer.id,
+          customer: { name: B.customer.name },
+          saleType: 'RETAIL',
+          items: [{ medicineId: A.medicine.id, batchId: A.batch.id, quantity: 1, rate: 90, discount: 0 }],
+          paymentMode: 'CASH',
+        },
+      })
+    );
+    expect(foreign.status).toBe(404);
+  });
+
+  it('does not let a cashier archive customers and does not cross shop boundaries', async () => {
     const cashierDelete = await call(
       customers.DELETE,
       makeReq(`/api/customers?id=${A.customer.id}`, { method: 'DELETE', token: tokenFor(A.cashier) })
