@@ -261,10 +261,14 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   isWholesale Boolean @default(false)
+  // Archived customers are hidden from active customer management and billing,
+  // while historical Sale relations remain intact.
+  deletedAt DateTime?
   shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
   sales     Sale[]
 
   @@index([shopId, phone])
+  @@index([shopId, deletedAt])
   @@index([shopId])
 }
 
