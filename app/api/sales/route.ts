@@ -84,6 +84,29 @@ export async function POST(request: NextRequest) {
 
     let resolvedCustomerId = customerId || null;
 
+    if (resolvedCustomerId) {
+      const selectedCustomer = await prisma.customer.findFirst({
+        where: { id: resolvedCustomerId, shopId: auth.user.shopId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!selectedCustomer) {
+        return createErrorResponse('Selected customer was not found or is no longer active.', 404);
+      }
+      if (customer) {
+        await prisma.customer.update({
+          where: { id: selectedCustomer.id },
+          data: {
+            name: normalizedCustomer.name || undefined,
+            phone: normalizedCustomer.phone || undefined,
+            address: normalizedCustomer.address || undefined,
+            gstin: normalizedCustomer.gstin || undefined,
+            drugLicense: normalizedCustomer.drugLicense || undefined,
+            pan: normalizedCustomer.pan || undefined,
+          },
+        });
+      }
+    }
+
     if (!resolvedCustomerId && customer) {
       // Save customer details when the cashier entered a real name/address, even without a phone.
       // Pure walk-in sales stay anonymous and the invoice will not print fake fallback details.
@@ -93,6 +116,7 @@ export async function POST(request: NextRequest) {
               where: {
                 shopId: auth.user.shopId,
                 phone: normalizedCustomer.phone,
+                deletedAt: null,
               },
             })
           : null;

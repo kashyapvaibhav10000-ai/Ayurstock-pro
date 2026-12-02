@@ -286,6 +286,8 @@ export default function AddInventoryModal({
   const packingRef = useRef<HTMLInputElement>(null);
   const rackRef = useRef<HTMLSelectElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const categoryOptionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const gstOptionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [formData, setFormData] = useState({
     medicineId: '',
@@ -631,11 +633,13 @@ export default function AddInventoryModal({
 
   const handleCreateNewMedicine = () => {
     setIsCreatingNewMedicine(true);
+    setSelectedCategory('');
     setFormData(c => ({ ...c, medicineId: '' }));
     setShowMedicineDropdown(false);
     setHighlightedIndex(-1);
     setError(e => ({ ...e, medicineId: '' }));
-    setTimeout(() => batchRef.current?.focus(), 50);
+    // Category is a required step for a new medicine; focus it before Batch.
+    setTimeout(() => categoryOptionRefs.current[0]?.focus(), 50);
   };
 
   // "Same Medicine +" handler — always reads fresh from localStorage
@@ -1117,20 +1121,38 @@ export default function AddInventoryModal({
             <div className="grid gap-2 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
               <Label className="text-blue-800 font-semibold text-xs">Category for new medicine *</Label>
               <div className="flex flex-wrap gap-1.5">
-                {CATEGORY_OPTIONS.map((cat) => (
+                {CATEGORY_OPTIONS.map((cat, index) => (
                   <button
                     key={cat}
+                    ref={(node) => { categoryOptionRefs.current[index] = node; }}
                     type="button"
-                    tabIndex={3}
+                    tabIndex={index === 0 ? 3 : -1}
                     onClick={() => {
                       setSelectedCategory(cat);
                       setError(e => ({ ...e, category: '' }));
-                      // Auto-fill GST from category defaults
                       if (gstCategoryMap[cat] !== undefined) {
                         setFormData(c => ({ ...c, gstPercent: gstCategoryMap[cat] }));
                       }
                       setTimeout(() => batchRef.current?.focus(), 50);
                     }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        categoryOptionRefs.current[(index + 1) % CATEGORY_OPTIONS.length]?.focus();
+                      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                        event.preventDefault();
+                        categoryOptionRefs.current[(index - 1 + CATEGORY_OPTIONS.length) % CATEGORY_OPTIONS.length]?.focus();
+                      } else if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSelectedCategory(cat);
+                        setError(e => ({ ...e, category: '' }));
+                        if (gstCategoryMap[cat] !== undefined) {
+                          setFormData(c => ({ ...c, gstPercent: gstCategoryMap[cat] }));
+                        }
+                        setTimeout(() => batchRef.current?.focus(), 50);
+                      }
+                    }}
+                    aria-pressed={selectedCategory === cat}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all border ${
                       selectedCategory === cat
                         ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
@@ -1284,10 +1306,10 @@ export default function AddInventoryModal({
                   clearAuto('packing');
                 }}
                 onKeyDown={(e) => {
-                  // Last field of the keyboard flow: Done / Enter = Add & Next.
+                  // Continue the field sequence: Packaging → Rack → GST → Add & Next.
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (!isSubmitDisabled) handleSubmit();
+                    rackRef.current?.focus();
                   }
                 }}
                 className={`w-full min-w-0 h-11 text-base ${autoClass('packing')}`}
@@ -1314,7 +1336,7 @@ export default function AddInventoryModal({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    submitRef.current?.focus();
+                    gstOptionRefs.current[0]?.focus();
                   }
                 }}
               >
@@ -1332,13 +1354,20 @@ export default function AddInventoryModal({
                 {GST_OPTIONS.map((opt, idx) => (
                   <button
                     key={opt.value}
+                    ref={(node) => { gstOptionRefs.current[idx] = node; }}
                     type="button"
-                    tabIndex={11 + idx}
+                    tabIndex={idx === 0 ? 11 : -1}
                     onClick={() =>
                       setFormData((c) => ({ ...c, gstPercent: Number(opt.value) }))
                     }
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        gstOptionRefs.current[(idx + 1) % GST_OPTIONS.length]?.focus();
+                      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        gstOptionRefs.current[(idx - 1 + GST_OPTIONS.length) % GST_OPTIONS.length]?.focus();
+                      } else if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setFormData((c) => ({ ...c, gstPercent: Number(opt.value) }));
                         submitRef.current?.focus();

@@ -469,31 +469,59 @@ export default function PurchasesPage() {
         setSaving(false);
         return false;
       }
-      const invalidRow = purchaseForm.items.find(
-        (item) =>
-          !item.medicineId ||
-          !item.batchNumber.trim() ||
-          !item.expiryDate ||
-          item.quantity <= 0 ||
-          item.purchaseRate <= 0 ||
-          item.mrp <= 0
-      );
-      if (invalidRow) {
-        toast.error('Please fill medicine, batch, expiry, quantity, rate, and MRP for all rows.');
+      // Ignore only a genuinely untouched placeholder row. Any row with
+      // user-entered content must be complete; partial rows are never dropped.
+      const activeItems = purchaseForm.items.filter((item) => Boolean(
+        item.medicineId ||
+        item.medicineSearch?.trim() ||
+        item.batchNumber.trim() ||
+        item.expiryDate ||
+        item.purchaseRate > 0 ||
+        item.mrp > 0 ||
+        item.packing.trim() ||
+        item.rackLocation.trim() ||
+        item.discount > 0 ||
+        item.gst > 0 ||
+        item.freeQty > 0 ||
+        item.scheme.trim()
+      ));
+
+      if (activeItems.length === 0) {
+        toast.error('Add at least one complete medicine row before saving.');
         setSaving(false);
         return false;
+      }
+
+      const requiredFields: Array<{ key: RowField; missing: (item: PurchaseItemForm) => boolean; label: string }> = [
+        { key: 'medicine', missing: (item) => !item.medicineId, label: 'medicine' },
+        { key: 'batch', missing: (item) => !item.batchNumber.trim(), label: 'batch number' },
+        { key: 'expiry', missing: (item) => !item.expiryDate, label: 'expiry date' },
+        { key: 'quantity', missing: (item) => item.quantity <= 0, label: 'quantity' },
+        { key: 'price', missing: (item) => item.purchaseRate <= 0, label: 'purchase rate' },
+        { key: 'mrp', missing: (item) => item.mrp <= 0, label: 'MRP' },
+      ];
+      for (const item of activeItems) {
+        const originalIndex = purchaseForm.items.findIndex((row) => row.tempId === item.tempId);
+        const missing = requiredFields.find((field) => field.missing(item));
+        if (missing) {
+          toast.error(`Row ${originalIndex + 1}: please complete the ${missing.label}.`);
+          focusRowField(item.tempId, missing.key);
+          setSaving(false);
+          return false;
+        }
       }
 
       // Check for duplicate batches (same medicine + batch number + expiry +
       // packing). A different expiry or packing is a separate batch.
       const batchMap = new Map<string, number>();
-      for (let i = 0; i < purchaseForm.items.length; i++) {
-        const item = purchaseForm.items[i];
+      for (let i = 0; i < activeItems.length; i++) {
+        const item = activeItems[i];
         const batchKey = `${batchIdentityKey(item.medicineId, item.batchNumber, item.expiryDate)}|${item.packing.trim().replace(/\s+/g, ' ').toLowerCase()}`;
         if (batchMap.has(batchKey)) {
           const firstIndex = batchMap.get(batchKey)!;
+          const firstRow = activeItems[firstIndex];
           toast.error(
-            `Duplicate batch detected: ${batchLabel(item)} for the same medicine appears in row ${firstIndex + 1} and row ${i + 1}`
+            `Duplicate batch detected: ${batchLabel(item)} for the same medicine appears in row ${purchaseForm.items.findIndex((row) => row.tempId === firstRow.tempId) + 1} and row ${purchaseForm.items.findIndex((row) => row.tempId === item.tempId) + 1}`
           );
           setSaving(false);
           return false;
@@ -504,7 +532,7 @@ export default function PurchasesPage() {
       const response = await axios.post('/api/purchases', {
         ...purchaseForm,
         documentId: appliedDocumentId,
-        items: purchaseForm.items.map(({ tempId, medicineSearch, packing, ...item }) => ({
+        items: activeItems.map(({ tempId, medicineSearch, packing, ...item }) => ({
           ...item,
           packing: packing.trim() || undefined,
         })),

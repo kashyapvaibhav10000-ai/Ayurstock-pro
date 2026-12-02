@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { 
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { Plus, Search, User, Phone, MapPin, Building2, UserCheck, ShieldCheck } from 'lucide-react';
+import { Plus, Search, User, Phone, MapPin, Building2, UserCheck, ShieldCheck, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { 
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
@@ -82,6 +82,17 @@ export default function CustomersPage() {
       }
     } catch (e: any) {
       toast.error(e.response?.data?.error || 'Failed to add customer');
+    }
+  };
+
+  const archiveCustomer = async (customer: Customer) => {
+    if (!window.confirm(`Archive ${customer.name}? Historical invoices will remain unchanged.`)) return;
+    try {
+      await axios.delete('/api/customers', { params: { id: customer.id } });
+      toast.success(`${customer.name} archived successfully`);
+      await load();
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to archive customer');
     }
   };
 
@@ -273,6 +284,7 @@ export default function CustomersPage() {
                       <TableHead className="font-bold text-muted-foreground text-[11px] py-4">Customer</TableHead>
                       <TableHead className="font-bold text-muted-foreground text-[11px] py-4">Contact Info</TableHead>
                       <TableHead className="font-bold text-muted-foreground text-[11px] py-4 text-center">Wholesale</TableHead>
+                      <TableHead className="font-bold text-muted-foreground text-[11px] py-4 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -302,11 +314,23 @@ export default function CustomersPage() {
                           </div>
                         </TableCell>
                         <TableCell className="py-4 text-center">
-                          <Switch 
+                          <Switch
                             checked={customer.isWholesale}
                             onCheckedChange={() => toggleWholesale(customer)}
                             className="mx-auto"
                           />
+                        </TableCell>
+                        <TableCell className="py-4 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="gap-1.5 text-danger hover:bg-danger/10 hover:text-danger"
+                            onClick={() => archiveCustomer(customer)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Archive
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
