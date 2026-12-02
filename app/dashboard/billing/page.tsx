@@ -211,7 +211,10 @@ export default function BillingPage() {
     customerSearchTimeoutRef.current = setTimeout(async () => {
       try {
         const response = await axios.get('/api/customers', { params: { q: query, limit: 8 } });
-        if (response.data.success) setCustomerSuggestions(response.data.data || []);
+        if (response.data.success) {
+          setCustomerSuggestions(response.data.data || []);
+          setActiveCustomerSuggestionIndex(-1);
+        }
       } catch (error) {
         console.error('Customer search failed:', error);
       }
@@ -251,6 +254,7 @@ export default function BillingPage() {
     setCustomerDrugLicense(customer.drugLicense || '');
     setCustomerPan(customer.pan || '');
     setCustomerSuggestions([]);
+    setActiveCustomerSuggestionIndex(-1);
     setCustomerInfoExpanded(true);
   };
 
@@ -1037,20 +1041,29 @@ export default function BillingPage() {
                         value={customerName}
                         onChange={(e) => {
                           setCustomerName(e.target.value);
+                          setActiveCustomerSuggestionIndex(-1);
                         }}
+                        onKeyDown={handleCustomerNameKeyDown}
                         autoComplete="off"
+                        role="combobox"
                         aria-autocomplete="list"
+                        aria-controls="billing-customer-suggestions"
+                        aria-activedescendant={activeCustomerSuggestionIndex >= 0 ? `billing-customer-option-${activeCustomerSuggestionIndex}` : undefined}
                         aria-expanded={customerSuggestions.length > 0}
                       />
                     </div>
                     {customerSuggestions.length > 0 && (
-                      <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-border bg-surface shadow-lg">
-                        {customerSuggestions.map((customer) => (
+                      <div id="billing-customer-suggestions" role="listbox" aria-label="Matching customers" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-border bg-surface shadow-lg">
+                        {customerSuggestions.map((customer, index) => (
                           <button
+                            id={`billing-customer-option-${index}`}
                             key={customer.id}
                             type="button"
+                            role="option"
+                            aria-selected={index === activeCustomerSuggestionIndex}
+                            onMouseEnter={() => setActiveCustomerSuggestionIndex(index)}
                             onClick={() => selectBillingCustomer(customer)}
-                            className="flex w-full flex-col gap-0.5 border-b border-border px-3 py-2.5 text-left last:border-0 hover:bg-fill"
+                            className={`flex w-full flex-col gap-0.5 border-b border-border px-3 py-2.5 text-left last:border-0 ${index === activeCustomerSuggestionIndex ? 'bg-fill' : 'hover:bg-fill'}`}
                           >
                             <span className="text-sm font-semibold text-foreground">{customer.name}</span>
                             <span className="text-xs text-muted-foreground">{[customer.phone, customer.address].filter(Boolean).join(' · ')}</span>
