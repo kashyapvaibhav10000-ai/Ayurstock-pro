@@ -56,7 +56,7 @@ describe('customer billing search and archive', () => {
     );
     expect(response.status).toBe(200);
     expect(response.json.data.name).toBe('Billing Walk-in');
-    expect(response.json.data.shopId).toBeUndefined();
+    expect(response.json.data.shopId).toBe(A.shop.id);
     expect(await prisma.customer.count({ where: { shopId: A.shop.id, name: 'Billing Walk-in' } })).toBe(1);
   });
 
