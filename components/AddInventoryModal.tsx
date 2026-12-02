@@ -686,10 +686,13 @@ export default function AddInventoryModal({
 
   // Expiry shorthand handler
   const handleExpiryInput = (value: string) => {
-    setExpiryText(value);
-    
+    // Keep the entry deterministic even when users paste values containing
+    // slashes, spaces, or other characters: this field is MMYY.
+    const normalized = value.replace(/\D/g, '').slice(0, 4);
+    setExpiryText(normalized);
+
     // Try parsing shorthand
-    const parsed = parseExpiryShorthand(value);
+    const parsed = parseExpiryShorthand(normalized);
     if (parsed) {
       setFormData(c => ({ ...c, expiryDate: parsed }));
       setError(er => ({ ...er, expiryDate: '' }));
@@ -1206,8 +1209,13 @@ export default function AddInventoryModal({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      if (formData.expiryDate) {
+                      const parsed = parseExpiryShorthand(e.currentTarget.value);
+                      if (parsed) {
+                        setFormData(c => ({ ...c, expiryDate: parsed }));
+                        setError(er => ({ ...er, expiryDate: '' }));
                         qtyRef.current?.focus();
+                      } else {
+                        setError(er => ({ ...er, expiryDate: 'Enter a valid expiry in MMYY format (e.g. 0727)' }));
                       }
                     }
                   }}
@@ -1216,6 +1224,7 @@ export default function AddInventoryModal({
                   pattern="[0-9]*"
                   maxLength={4}
                   autoComplete="off"
+                  aria-label="Expiry month and year (MMYY)"
                   enterKeyHint="next"
                 />
                 {/* Date picker fallback: an icon-sized box; the native text is hidden
