@@ -38,6 +38,17 @@ import {
 } from 'lucide-react';
 
 
+interface BillingCustomer {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  gstin: string;
+  drugLicense: string;
+  pan: string;
+  isWholesale: boolean;
+}
+
 interface BillingSuggestion {
   id: string;
   batchId: string;
@@ -77,6 +88,10 @@ export default function BillingPage() {
   const [paymentMode, setPaymentMode] = useState<'CASH' | 'CARD' | 'UPI' | 'CREDIT'>('CASH');
   const [receivedAmount, setReceivedAmount] = useState<number>(0);
   const [customerName, setCustomerName] = useState<string>('Walk-in Customer');
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [customerSuggestions, setCustomerSuggestions] = useState<BillingCustomer[]>([]);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const customerSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [customerAddress, setCustomerAddress] = useState<string>('');
   const [customerGstin, setCustomerGstin] = useState<string>('');
@@ -183,6 +198,69 @@ export default function BillingPage() {
       console.error('Failed to parse POS local storage', error);
     }
   }, []);
+
+  // Search only the active shop's customer directory while the customer editor is open.
+  useEffect(() => {
+    if (customerSearchTimeoutRef.current) clearTimeout(customerSearchTimeoutRef.current);
+    const query = customerName.trim();
+    if (!customerInfoExpanded || query.length < 2 || query === 'Walk-in Customer') {
+      setCustomerSuggestions([]);
+      return;
+    }
+    customerSearchTimeoutRef.current = setTimeout(async () => {
+      try {
+        const response = await axios.get('/api/customers', { params: { q: query, limit: 8 } });
+        if (response.data.success) setCustomerSuggestions(response.data.data || []);
+      } catch (error) {
+        console.error('Customer search failed:', error);
+      }
+    }, 220);
+    return () => {
+      if (customerSearchTimeoutRef.current) clearTimeout(customerSearchTimeoutRef.current);
+    };
+  }, [customerName, customerInfoExpanded]);
+
+  const selectBillingCustomer = (customer: BillingCustomer) => {
+    setSelectedCustomerId(customer.id);
+    setCustomerName(customer.name);
+    setCustomerPhone(customer.phone || '');
+    setCustomerAddress(customer.address || '');
+    setCustomerGstin(customer.gstin || '');
+    setCustomerDrugLicense(customer.drugLicense || '');
+    setCustomerPan(customer.pan || '');
+    setCustomerSuggestions([]);
+    setCustomerInfoExpanded(true);
+  };
+
+  const handleSaveBillingCustomer = async () => {
+    const name = customerName.trim();
+    if (!name || name === 'Walk-in Customer') {
+      toast.error('Enter a customer name before saving.');
+      return;
+    }
+    setSavingCustomer(true);
+    try {
+      const response = await axios.post('/api/customers', {
+        billingMode: true,
+        customerId: selectedCustomerId,
+        name,
+        phone: customerPhone.trim(),
+        address: customerAddress.trim(),
+        gstin: customerGstin.trim(),
+        drugLicense: customerDrugLicense.trim(),
+        pan: customerPan.trim(),
+      });
+      if (!response.data.success) throw new Error(response.data.error || 'Failed to save customer');
+      selectBillingCustomer(response.data.data);
+      setCustomerInfoExpanded(false);
+      toast.success('Customer details saved.');
+    } catch (error) {
+      const message = axios.isAxiosError(error) ? error.response?.data?.error : error instanceof Error ? error.message : null;
+      toast.error(message || 'Failed to save customer');
+    } finally {
+      setSavingCustomer(false);
+    }
+  };
 
   // Save to local storage when state changes
   useEffect(() => {
@@ -587,7 +665,7 @@ export default function BillingPage() {
         })),
         paymentMode,
         amountPaid,
-        customer: normalizedCustomer,
+        customerId: selectedCustomerId || undefined,\n        customer: normalizedCustomer,
       });
 
       if (!response.data.success) {
@@ -923,9 +1001,39 @@ export default function BillingPage() {
 
               {customerInfoExpanded ? (
                 <div className="space-y-2">
-                  <div className={fieldWrap}>
-                    <User className={fieldIcon} />
-                    <input className={`${field} uppercase placeholder:normal-case`} type="text" placeholder="Customer name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+                  <div className="relative">
+                    <div className={fieldWrap}>
+                      <User className={fieldIcon} />
+                      <input
+                        className={`${field} uppercase placeholder:normal-case`}
+                        type="text"
+                        placeholder="Customer name or phone"
+                        value={customerName}
+                        onChange={(e) => {
+                          setCustomerName(e.target.value);
+                          setSelectedCustomerId(null);
+                        }}
+                        autoComplete="off"
+                        aria-autocomplete="list"
+                        aria-expanded={customerSuggestions.length > 0}
+                      />
+                    </div>
+                    {customerSuggestions.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-border bg-surface shadow-lg">
+                        {customerSuggestions.map((customer) => (
+                          <button
+                            key={customer.id}
+                            type="button"
+                            onClick={() => selectBillingCustomer(customer)}
+                            className="flex w-full flex-col gap-0.5 border-b border-border px-3 py-2.5 text-left last:border-0 hover:bg-fill"
+                          >
+                            <span className="text-sm font-semibold text-foreground">{customer.name}</span>
+                            <span className="text-xs text-muted-foreground">{[customer.phone, customer.address].filter(Boolean).join(' · ')}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {selectedCustomerId && <p className="mt-1 text-[11px] font-medium text-primary">Saved customer selected</p>}
                   </div>
                   <div className={fieldWrap}>
                     <Smartphone className={fieldIcon} />
@@ -948,9 +1056,12 @@ export default function BillingPage() {
                     <IdCard className={fieldIcon} />
                     <input className={`${field} font-mono uppercase placeholder:font-sans placeholder:normal-case`} type="text" placeholder="PAN" value={customerPan} onChange={(e) => setCustomerPan(e.target.value)} />
                   </div>
-                  <button type="button" onClick={() => setCustomerInfoExpanded(false)} className="mt-1 h-9 w-full rounded-full bg-primary text-[13px] font-semibold text-primary-foreground transition-[background-color,transform] duration-200 hover:bg-primary-hover active:scale-[0.97]">
-                    Save customer
-                  </button>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setCustomerInfoExpanded(false)} className="mt-1 h-9 flex-1 rounded-full border border-border text-[13px] font-semibold text-foreground">Done</button>
+                    <button type="button" onClick={handleSaveBillingCustomer} disabled={savingCustomer || !customerName.trim() || customerName.trim() === 'Walk-in Customer'} className="mt-1 h-9 flex-1 rounded-full bg-primary text-[13px] font-semibold text-primary-foreground transition-[background-color,transform] duration-200 hover:bg-primary-hover disabled:opacity-50">
+                      {savingCustomer ? 'Saving…' : 'Save customer'}
+                    </button>
+                  </div>
                 </div>
               ) : hasCustomerInfo ? (
                 <div className="rounded-xl bg-fill px-3.5 py-3">
