@@ -1015,7 +1015,6 @@ export default function BillingPage() {
                         value={customerName}
                         onChange={(e) => {
                           setCustomerName(e.target.value);
-                          setSelectedCustomerId(null);
                         }}
                         autoComplete="off"
                         aria-autocomplete="list"
@@ -1041,24 +1040,24 @@ export default function BillingPage() {
                   </div>
                   <div className={fieldWrap}>
                     <Smartphone className={fieldIcon} />
-                    <input className={field} type="text" placeholder="Phone (optional)" value={customerPhone} onChange={(e) => { setCustomerPhone(e.target.value); setSelectedCustomerId(null); }} />
+                    <input className={field} type="text" placeholder="Phone (optional)" value={customerPhone} onChange={(e) => { setCustomerPhone(e.target.value); }} />
                   </div>
                   <div className={fieldWrap}>
                     <MapPin className={fieldIcon} />
-                    <input className={field} type="text" placeholder="Address (optional)" value={customerAddress} onChange={(e) => { setCustomerAddress(e.target.value); setSelectedCustomerId(null); }} />
+                    <input className={field} type="text" placeholder="Address (optional)" value={customerAddress} onChange={(e) => { setCustomerAddress(e.target.value); }} />
                   </div>
                   <p className="pt-2 text-footnote font-medium text-muted-foreground">Business details (optional)</p>
                   <div className={fieldWrap}>
                     <ReceiptText className={fieldIcon} />
-                    <input className={`${field} font-mono uppercase placeholder:font-sans placeholder:normal-case`} type="text" placeholder="GSTIN" value={customerGstin} onChange={(e) => { setCustomerGstin(e.target.value); setSelectedCustomerId(null); }} />
+                    <input className={`${field} font-mono uppercase placeholder:font-sans placeholder:normal-case`} type="text" placeholder="GSTIN" value={customerGstin} onChange={(e) => { setCustomerGstin(e.target.value); }} />
                   </div>
                   <div className={fieldWrap}>
                     <Pill className={fieldIcon} />
-                    <input className={`${field} font-mono placeholder:font-sans`} type="text" placeholder="Drug licence no." value={customerDrugLicense} onChange={(e) => { setCustomerDrugLicense(e.target.value); setSelectedCustomerId(null); }} />
+                    <input className={`${field} font-mono placeholder:font-sans`} type="text" placeholder="Drug licence no." value={customerDrugLicense} onChange={(e) => { setCustomerDrugLicense(e.target.value); }} />
                   </div>
                   <div className={fieldWrap}>
                     <IdCard className={fieldIcon} />
-                    <input className={`${field} font-mono uppercase placeholder:font-sans placeholder:normal-case`} type="text" placeholder="PAN" value={customerPan} onChange={(e) => { setCustomerPan(e.target.value); setSelectedCustomerId(null); }} />
+                    <input className={`${field} font-mono uppercase placeholder:font-sans placeholder:normal-case`} type="text" placeholder="PAN" value={customerPan} onChange={(e) => { setCustomerPan(e.target.value); }} />
                   </div>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setCustomerInfoExpanded(false)} className="mt-1 h-9 flex-1 rounded-full border border-border text-[13px] font-semibold text-foreground">Done</button>
